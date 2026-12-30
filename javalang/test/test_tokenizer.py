@@ -188,5 +188,20 @@ int k;
         self.assertEqual(token[0].position.column, 1)
         self.assertEqual(token[3].position.column, 1)
 
+    def test_line_comment_cr_terminator(self):
+        code = "class A { void f() { // comment\rint x = 1; } }"
+        tokens = list(tokenizer.tokenize(code))
+        int_token = [t for t in tokens if t.value == "int"][0]
+        self.assertEqual(int_token.position.line, 2)
+        self.assertEqual(int_token.position.column, 1)
+
+    def test_line_comment_crlf_line_count(self):
+        code = "// comment\r\nint x = 1;\r\nint y = 2;"
+        tokens = list(tokenizer.tokenize(code))
+        int_tokens = [t for t in tokens if t.value == "int"]
+        self.assertEqual(len(int_tokens), 2)
+        self.assertEqual((int_tokens[0].position.line, int_tokens[0].position.column), (2, 1))
+        self.assertEqual((int_tokens[1].position.line, int_tokens[1].position.column), (3, 1))
+
 if __name__=="__main__":
     unittest.main()
