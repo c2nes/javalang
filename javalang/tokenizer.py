@@ -181,11 +181,13 @@ class JavaTokenizer(object):
 
         i = match.start()
 
-        start_of_line = self.data.rfind('\n', self.i, i)
+        start_of_line = max(self.data.rfind('\n', self.i, i),
+                            self.data.rfind('\r', self.i, i))
 
         if start_of_line != -1:
             self.start_of_line = start_of_line
-            self.current_line += self.data.count('\n', self.i, i)
+            ws = self.data[self.i:i]
+            self.current_line += ws.count('\n') + ws.count('\r') - ws.count('\r\n')
 
         self.i = i
 
@@ -247,28 +249,33 @@ class JavaTokenizer(object):
 
     def read_comment(self):
         if self.data[self.i + 1] == '/':
-            terminator, accept_eof = '\n', True
+            lf_i = self.data.find('\n', self.i + 2)
+            cr_i = self.data.find('\r', self.i + 2)
+            if lf_i == -1 and cr_i == -1:
+                i = self.length
+            elif cr_i != -1 and (lf_i == -1 or cr_i < lf_i):
+                i = cr_i + (2 if self.data[cr_i + 1:cr_i + 2] == '\n' else 1)
+            else:
+                i = lf_i + 1
         else:
-            terminator, accept_eof = '*/', False
+            i = self.data.find('*/', self.i + 2)
 
-        i = self.data.find(terminator, self.i + 2)
-
-        if i != -1:
-            i += len(terminator)
-        elif accept_eof:
-            i = self.length
-        else:
-            self.error('Unterminated block comment')
-            partial_comment = self.data[self.i:]
-            self.i = self.length
-            return partial_comment
+            if i != -1:
+                i += 2
+            else:
+                self.error('Unterminated block comment')
+                partial_comment = self.data[self.i:]
+                self.i = self.length
+                return partial_comment
 
         comment = self.data[self.i:i]
-        start_of_line = self.data.rfind('\n', self.i, i)
+        start_of_line = max(self.data.rfind('\n', self.i, i),
+                            self.data.rfind('\r', self.i, i))
 
         if start_of_line != -1:
             self.start_of_line = start_of_line
-            self.current_line += self.data.count('\n', self.i, i)
+            self.current_line += (comment.count('\n') + comment.count('\r')
+                                  - comment.count('\r\n'))
 
         self.i = i
 
